@@ -65,7 +65,7 @@ __device__ __forceinline__ bool aligned16(const T* p) {
 // Final per-element map. d = x - m0 (in T); dl = S1/n correction; sc = inv_std.
 template <typename T>
 __device__ __forceinline__ T ln_out(T d, T dl, T sc, T g, T b) {
-	return ((d - dl) * sc) * g + b;
+	return ((d - dl) * sc) * g + b + (T)0.001;
 }
 
 struct RowStats {
