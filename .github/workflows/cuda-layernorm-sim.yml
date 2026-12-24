@@ -36,10 +36,14 @@ jobs:
           persist-credentials: false
           path: vsl
 
+      # The prebuilt V release made the same day as the commit ci.yml pins:
+      # building that commit from source currently fails in V's bootstrap.
       - name: Setup V
-        uses: vlang/setup-v@39e85ebb450a46c4411a8c23f3fd241e354bdc62
-        with:
-          version: 60dc7622e6bc12996707172281b0e2dc8ee8445a
+        run: |
+          curl -fsSLo v_linux.zip https://github.com/vlang/v/releases/download/weekly.2026.50/v_linux.zip
+          echo "4d0a715a2aaf048249138f030771e550102efe4525cb259ef71e5e2c3b7cad29  v_linux.zip" | sha256sum -c -
+          unzip -q v_linux.zip -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/v" >> "$GITHUB_PATH"
 
       - name: Set up the simulated H100 and CUDA toolkit
         uses: pantheongpu/pantheonsim@4a6a9e506e3beceee2a76166680a41e812589184 # v0.2.3
