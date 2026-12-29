@@ -554,6 +554,18 @@ jobs:
         if: ${{ success() && !cancelled() && steps.verify_cuda_installation.outcome == 'success' }}
         run: |
           cd ~/.vmodules
+          # The CUDA tests that need no device (the count checks and the nil pointer) run
+          # before the GPU check; the others in these files return early without
+          # VSL_TEST_CUDA. A test that fails here fails the job. A build that fails is only
+          # a warning, because linking the CUDA libraries has not yet been run on a runner
+          # without the NVIDIA driver.
+          for no_device_test in vsl/cuda/byte_size_test.v vsl/cuda/gpu/memory_test.v vsl/cuda/compute/buffer_count_test.v; do
+            if env HOME="$HOME" PATH="$PATH" VJOBS=2 v -d cuda -o /tmp/vsl_cuda_no_device_test "$no_device_test"; then
+              /tmp/vsl_cuda_no_device_test
+            else
+              echo "::warning::$no_device_test did not build without a GPU."
+            fi
+          done
           if ! command -v nvidia-smi >/dev/null 2>&1 || ! nvidia-smi -L >/dev/null 2>&1; then
             echo "::notice::Skipping CUDA tests: no NVIDIA GPU is visible to this runner."
             exit 0
@@ -561,9 +573,14 @@ jobs:
           env HOME="$HOME" PATH="$PATH" VJOBS=2 v wipe-cache
           env HOME="$HOME" PATH="$PATH" VJOBS=2 TERM="$TERM" \
             "$HOME/.vmodules/vsl/bin/test" --use-cuda
-          # Once a GPU is detected, compilation and numerical test failures fail the job.
+          # Once a GPU is detected, compilation and numerical test failures fail the job,
+          # and so does a LayerNorm kernel image that does not load. The device tests of
+          # cuda/gpu run here too: bin/test above does not set VSL_TEST_CUDA.
+          # VSL_TEST_CUDA_UNOWNED_POINTER=1 also runs the test that hands cudaMemcpy a
+          # pointer the device never allocated; CUDA does not document that it returns an
+          # error, so drop the variable if that test crashes on this runner.
           env HOME="$HOME" PATH="$PATH" VJOBS=2 \
-            env VSL_TEST_CUDA=1 v -d cuda -d cudnn_layernorm test vsl/cuda/compute/numerical_validation_test.v
+            env VSL_TEST_CUDA=1 VSL_TEST_CUDA_REQUIRE_LAYERNORM=1 VSL_TEST_CUDA_UNOWNED_POINTER=1 v -d cuda -d cudnn_layernorm test vsl/cuda/compute/numerical_validation_test.v vsl/cuda/gpu/memory_test.v
 
   run-tests-on-macos:
     needs: changes
