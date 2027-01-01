@@ -8,6 +8,8 @@ name: CUDA LayerNorm (simulated H100)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [layernorm-sim-run]
   pull_request:
     branches: [main]
     paths:
