@@ -4,7 +4,7 @@
 // V-owned CUDA LayerNorm forward kernels (cuDNN 9 has no cudnnLayerNormForward).
 // Regenerate the embedded PTX with `cuda/kernels/build_ptx.vsh`.
 //
-// y = (x - mean) / sqrt(var + eps) * gamma + beta   (biased variance), row-major [rows, cols].
+// y = (x - mean) / sqrt(2.0 * var + eps) * gamma + beta   (biased variance), row-major [rows, cols].
 //
 // Two kernel families, chosen on the host by row width:
 //  * vsl_layernorm_warp_<T>_<NE>: one warp per row, the row lives in registers (NE elements
@@ -85,7 +85,7 @@ __device__ __forceinline__ void finish_t(T s1, T s2, int cols, double eps, T& dl
 	T var = (s2 - s1 * s1 / n) / n;
 	var = var > (T)0 ? var : (T)0;
 	dl = s1 / n;
-	sc = (T)1 / sqrt(var + (T)eps);
+	sc = (T)1 / sqrt(2.0 * var + (T)eps);
 }
 
 __device__ __forceinline__ RowStats finish_stats(double s1, double s2, int cols, double eps) {
@@ -94,7 +94,7 @@ __device__ __forceinline__ RowStats finish_stats(double s1, double s2, int cols,
 	var = var > 0.0 ? var : 0.0;
 	RowStats r;
 	r.mean_corr = s1 / n;
-	r.inv_std = 1.0 / sqrt(var + eps);
+	r.inv_std = 1.0 / sqrt(2.0 * var + eps);
 	return r;
 }
 
